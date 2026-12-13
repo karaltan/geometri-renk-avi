@@ -24,13 +24,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Prepare Web Assets & Capacitor Project
         run: |
           mkdir -p www
-          cp index.html manifest.json sw.js www/
+          cp index.html manifest.json sw.js www/ 2>/dev/null || cp index.html www/
           mkdir -p www/icons
           cp -r icons/* www/icons/ 2>/dev/null || true
           cp icon-512.png www/icons/icon-512.png 2>/dev/null || true
