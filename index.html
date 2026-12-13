@@ -135,7 +135,7 @@
 
     .prompt-text {
       margin: 4px 0 8px;
-      font-size: 1.45rem;
+      font-size: 1.4rem;
       font-weight: 900;
       line-height: 1.3;
       color: var(--text);
@@ -198,8 +198,8 @@
     }
 
     .cell svg {
-      width: 68%;
-      height: 68%;
+      width: 72%;
+      height: 72%;
       filter: drop-shadow(0 4px 6px rgba(0,0,0,0.12));
     }
 
@@ -332,7 +332,7 @@
     <div class="modal">
       <img src="icons/icon-512.png" alt="Geometri ve Renk Avı" class="modal-icon" />
       <h1>Geometri ve Renk Avı</h1>
-      <p>1. Sınıf şekiller, renkler ve renkli şekilleri bulma oyunu! Süre hızını seç ve başla:</p>
+      <p>Üçgen, daire, kare, dikdörtgen, beşgen, altıgen ve silindirleri bul! Süre hızını seç ve başla:</p>
       <div class="speed-options" id="speedOptions">
         <button type="button" class="speed-btn selected" data-sec="30">
           <span>🐢 Rahat Süre</span><span>30 Saniye</span>
@@ -361,13 +361,17 @@
     const SHAPES = [
       { id: 'triangle', name: 'üçgenleri', label: 'Üçgenleri' },
       { id: 'circle', name: 'daireleri', label: 'Daireleri' },
-      { id: 'square', name: 'kareleri', label: 'Kareleri' }
+      { id: 'square', name: 'kareleri', label: 'Kareleri' },
+      { id: 'rectangle', name: 'dikdörtgenleri', label: 'Dikdörtgenleri' },
+      { id: 'pentagon', name: 'beşgenleri', label: 'Beşgenleri' },
+      { id: 'hexagon', name: 'altıgenleri', label: 'Altıgenleri' },
+      { id: 'cylinder', name: 'silindirleri', label: 'Silindirleri' }
     ];
 
     const COLORS = [
-      { id: 'red', name: 'kırmızı', label: 'Kırmızı', hex: '#EE5253' },
-      { id: 'yellow', name: 'sarı', label: 'Sarı', hex: '#FECA57' },
-      { id: 'blue', name: 'mavi', label: 'Mavi', hex: '#2E86DE' }
+      { id: 'red', name: 'kırmızı', label: 'Kırmızı', hex: '#EE5253', darkHex: '#C23637', lightHex: '#FF7979' },
+      { id: 'yellow', name: 'sarı', label: 'Sarı', hex: '#FECA57', darkHex: '#E1A825', lightHex: '#FFE08A' },
+      { id: 'blue', name: 'mavi', label: 'Mavi', hex: '#2E86DE', darkHex: '#1B5FA3', lightHex: '#54A0FF' }
     ];
 
     let roundDuration = 30;
@@ -375,11 +379,12 @@
     let timerInterval = null;
     let score = 0;
     let currentRound = 0;
-    const totalRounds = 9;
+    const totalRounds = 12; // 3 stages x 4 rounds
     let boardItems = [];
     let currentTarget = null;
     let foundCount = 0;
     let targetTotal = 0;
+    let usedTargets = new Set();
 
     const gridBoard = document.getElementById('gridBoard');
     const promptText = document.getElementById('promptText');
@@ -442,13 +447,45 @@
       speakPrompt(promptText.textContent);
     });
 
-    function createShapeSVG(shapeId, hex) {
+    function createShapeSVG(shapeId, colorObj) {
+      const hex = colorObj.hex;
       if (shapeId === 'triangle') {
         return `<svg viewBox="0 0 100 100"><polygon points="50,86 12,16 88,16" fill="${hex}" stroke="${hex}" stroke-width="6" stroke-linejoin="round"/></svg>`;
       } else if (shapeId === 'circle') {
         return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="${hex}"/></svg>`;
-      } else {
-        return `<svg viewBox="0 0 100 100"><rect x="14" y="14" width="72" height="72" rx="8" fill="${hex}"/></svg>`;
+      } else if (shapeId === 'square') {
+        return `<svg viewBox="0 0 100 100"><rect x="16" y="16" width="68" height="68" rx="8" fill="${hex}"/></svg>`;
+      } else if (shapeId === 'rectangle') {
+        return `<svg viewBox="0 0 100 100"><rect x="6" y="28" width="88" height="44" rx="7" fill="${hex}"/></svg>`;
+      } else if (shapeId === 'pentagon') {
+        return `<svg viewBox="0 0 100 100"><polygon points="50,10 90,39 75,86 25,86 10,39" fill="${hex}" stroke="${hex}" stroke-width="5" stroke-linejoin="round"/></svg>`;
+      } else if (shapeId === 'hexagon') {
+        return `<svg viewBox="0 0 100 100"><polygon points="50,8 88,29 88,71 50,92 12,71 12,29" fill="${hex}" stroke="${hex}" stroke-width="5" stroke-linejoin="round"/></svg>`;
+      } else if (shapeId === 'cylinder') {
+        return `<svg viewBox="0 0 100 100">
+          <path d="M22,26 L22,74 A28,12 0 0,0 78,74 L78,26 Z" fill="${hex}"/>
+          <ellipse cx="50" cy="74" rx="28" ry="12" fill="${hex}"/>
+          <ellipse cx="50" cy="26" rx="28" ry="12" fill="${colorObj.lightHex}" stroke="${colorObj.darkHex}" stroke-width="2.5"/>
+          <path d="M22,26 L22,74 A28,12 0 0,0 78,74 L78,26" fill="none" stroke="${colorObj.darkHex}" stroke-width="2.5"/>
+        </svg>`;
+      }
+    }
+
+    function pickUniqueTarget(stage) {
+      let attempts = 0;
+      while (attempts < 40) {
+        const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+        const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+        let key = '';
+        if (stage === 1) key = `shape-${shape.id}`;
+        else if (stage === 2) key = `color-${color.id}`;
+        else key = `both-${color.id}-${shape.id}`;
+
+        if (!usedTargets.has(key) || attempts > 25) {
+          usedTargets.add(key);
+          return { shape, color };
+        }
+        attempts++;
       }
     }
 
@@ -457,9 +494,8 @@
       timeLeft = roundDuration;
       updateTimerDisplay();
 
-      const stage = Math.floor(currentRound / 3) + 1;
-      const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
-      const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+      const stage = Math.floor(currentRound / 4) + 1;
+      const { shape, color } = pickUniqueTarget(stage);
 
       if (stage === 1) {
         stageLabel.textContent = `Aşama 1 / 3 • Sadece Şekiller (Tur ${currentRound + 1}/${totalRounds})`;
@@ -482,7 +518,7 @@
           const c = COLORS[i % COLORS.length];
           boardItems.push({ shape: SHAPES.find(s => s.id === currentTarget.shapeId), color: c });
         } else if (currentTarget.mode === 'color') {
-          const s = SHAPES[i % SHAPES.length];
+          const s = SHAPES[(i + currentRound) % SHAPES.length];
           boardItems.push({ shape: s, color: COLORS.find(c => c.id === currentTarget.colorId) });
         } else {
           boardItems.push({
@@ -540,7 +576,7 @@
       boardItems.forEach((item) => {
         const cell = document.createElement('div');
         cell.className = 'cell';
-        cell.innerHTML = createShapeSVG(item.shape.id, item.color.hex);
+        cell.innerHTML = createShapeSVG(item.shape.id, item.color);
         cell.addEventListener('click', () => handleCellClick(cell, item));
         gridBoard.appendChild(cell);
       });
@@ -598,6 +634,7 @@
       startOverlay.classList.add('hidden');
       score = 0;
       currentRound = 0;
+      usedTargets.clear();
       scoreBadge.textContent = '⭐ 0';
       generateRound();
     });
